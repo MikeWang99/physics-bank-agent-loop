@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0 — 2026-12-05
+
+- Makes direct compile → validate → production API publish the default after source acceptance when the accepted bank already contains usable reviewed answers.
+- Limits the separate Answer Writer / Answer Verifier passes to missing answers, material answer conflicts, or user-requested new explanations.
+- Allows `delivery.py` to accept a partial override file and reuse each accepted canonical source answer for all other questions; only items with neither source answer nor reviewed override are queued.
+- Clarifies that missing publish configuration should be derived from the accepted bank and checked-in template when possible, and removes the unnecessary user-facing upload brief.
+- Preserves official-answer provenance, independent verification for disputed answers, source acceptance gates, and aggregate post-publish checks.
+
 ## 1.4.0 — 2026-11-11
 
 - Treats an official answer-key disagreement as an answer-layer issue, not an automatic source-review or publication blocker.

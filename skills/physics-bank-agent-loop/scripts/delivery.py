@@ -176,6 +176,17 @@ def question_assets(question: dict) -> set[str]:
     return asset_ids
 
 
+def has_publishable_source_answer(question: dict) -> bool:
+    """Whether the accepted canonical question already carries an answer.
+
+    The source acceptance/review loop remains authoritative. This check only
+    prevents an unanswered question from silently passing through when no
+    delivery-layer override was supplied.
+    """
+    answer = question.get("answer") if isinstance(question.get("answer"), dict) else {}
+    return bool(str(answer.get("label") or "").strip() or str(answer.get("text") or "").strip())
+
+
 def isolated_compile(bank: Path, config: dict, question: dict, position: int, assets: list, compiler) -> dict:
     needed = question_assets(question)
     selected = [a for a in assets if str(a.get("id")) in needed]
@@ -349,51 +360,55 @@ def run(bank: Path, config_file: Path, answers_file: Path, output_dir: Path, app
         try:
             if source_dispositions and source_dispositions.get(qid) != "ACCEPT":
                 raise ValueError("independent source review disposition: " + str(source_dispositions[qid]))
-            if qid not in indexed:
-                raise ValueError("missing independently verified standardized answer")
-            answer = reviewed_answer(indexed[qid], question)
             # Published positions must be dense after source-review/answer filtering;
             # the learner-facing title retains the printed exam question number.
             item = isolated_compile(bank, config, question, len(ready), assets, compiler)
-            version = item["version"]
-            meta = version["metadata"]
-            step = meta["practiceStep"]
-            preserved = version["answer"]
-            # MCQ shows one labeled answer+explanation; FRQ uses two distinct
-            # existing Practice disclosures, avoiding a duplicated exam answer.
-            student_solution = answer.get("detailedExplanation") or answer["text"]
-            preserved["solution"] = student_solution
-            if answer["label"]:
-                preserved["correctAnswer"] = answer["label"]
-                step["correctAnswer"] = answer["label"]
-                step["maxScore"] = 1
-                step["answerNudge"] = ""
-            else:
-                # Preserve an ungraded MCQ as practice without allowing the
-                # original, conflicting key to remain in the compiled step.
-                preserved["correctAnswer"] = None
-                step.pop("correctAnswer", None)
-                step["maxScore"] = 0
-                step["answerNudge"] = "此题没有与独立解答匹配的选项，提交仅记录作答。"
-            if answer["examAnswer"]:
-                preserved["sampleAnswer"] = answer["examAnswer"]
-                step["sampleAnswer"] = answer["examAnswer"]
-            step["solution"] = student_solution
-            meta["physicsBank"]["deliveryAnswer"] = {
-                "schema": ANSWERS_SCHEMA,
-                "origin": answer["origin"],
-                "creatorId": answer["creatorId"],
-                "reviewerId": answer["reviewerId"],
-                "independentReview": "ACCEPT",
-                "reviewNotes": answer["reviewNotes"],
-                "format": "markdown+latex",
-                "kind": answer["kind"],
-                "gradingMode": answer.get("gradingMode", "graded"),
-                "ungradedReason": answer.get("ungradedReason"),
-                "sourceOfficialLabels": answer.get("officialLabels", []),
-                "officialKeyConflict": answer.get("officialKeyConflict", False),
-            }
-            recalculate_hash(item)
+            if qid in indexed:
+                answer = reviewed_answer(indexed[qid], question)
+                version = item["version"]
+                meta = version["metadata"]
+                step = meta["practiceStep"]
+                preserved = version["answer"]
+                # MCQ shows one labeled answer+explanation; FRQ uses two distinct
+                # existing Practice disclosures, avoiding a duplicated exam answer.
+                student_solution = answer.get("detailedExplanation") or answer["text"]
+                preserved["solution"] = student_solution
+                if answer["label"]:
+                    preserved["correctAnswer"] = answer["label"]
+                    step["correctAnswer"] = answer["label"]
+                    step["maxScore"] = 1
+                    step["answerNudge"] = ""
+                else:
+                    # Preserve an ungraded MCQ as practice without allowing the
+                    # original, conflicting key to remain in the compiled step.
+                    preserved["correctAnswer"] = None
+                    step.pop("correctAnswer", None)
+                    step["maxScore"] = 0
+                    step["answerNudge"] = "此题没有与独立解答匹配的选项，提交仅记录作答。"
+                if answer["examAnswer"]:
+                    preserved["sampleAnswer"] = answer["examAnswer"]
+                    step["sampleAnswer"] = answer["examAnswer"]
+                step["solution"] = student_solution
+                meta["physicsBank"]["deliveryAnswer"] = {
+                    "schema": ANSWERS_SCHEMA,
+                    "origin": answer["origin"],
+                    "creatorId": answer["creatorId"],
+                    "reviewerId": answer["reviewerId"],
+                    "independentReview": "ACCEPT",
+                    "reviewNotes": answer["reviewNotes"],
+                    "format": "markdown+latex",
+                    "kind": answer["kind"],
+                    "gradingMode": answer.get("gradingMode", "graded"),
+                    "ungradedReason": answer.get("ungradedReason"),
+                    "sourceOfficialLabels": answer.get("officialLabels", []),
+                    "officialKeyConflict": answer.get("officialKeyConflict", False),
+                }
+                recalculate_hash(item)
+            elif not has_publishable_source_answer(question):
+                raise ValueError("missing answer: provide a reviewed delivery override or a source-reviewed answer")
+            # Without an override, keep the accepted canonical answer exactly as
+            # compiled. Independent answer agents are reserved for answer gaps,
+            # source-key conflicts, or a user-requested teaching explanation.
             ready.append(item)
             topic_ok, topic_reason = topic_display_eligibility(item)
             if topic_ok:

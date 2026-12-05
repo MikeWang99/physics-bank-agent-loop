@@ -1,6 +1,6 @@
 # Physics Bank Agent Loop
 
-A reusable Creator → independent Reviewer workflow for building and repairing physics question banks. The repository packages Agent Loop `1.4.0`, its Codex skill and role profiles, and the Physics Bank `3.0.0-rc.6` snapshot that the Creator must follow.
+A reusable Creator → independent Reviewer workflow for building and repairing physics question banks. The repository packages Agent Loop `1.5.0`, its Codex skill and role profiles, and the Physics Bank `3.0.0-rc.6` snapshot that the Creator must follow.
 
 ## What is included
 
@@ -31,7 +31,7 @@ The bundled skill is a versioned snapshot. When updating it, copy the complete s
 
 ## Post-acceptance delivery extension
 
-The source-faithful extraction and independent review gates remain intact. The post-acceptance delivery phase independently solves and verifies answers, publishes a defensible AI answer even when the official key differs, and publishes a question with no matching option as ungraded. It keeps unrelated image, UID, difficulty, and schema blockers separate, then uses the **already existing** Pocket Cosmos production publisher API. See \`skills/physics-bank-agent-loop/references/post-acceptance-delivery.md\` and \`skills/physics-bank-agent-loop/scripts/delivery.py\`.
+The source-faithful extraction and independent review gates remain intact. Accepted banks publish directly through the **already existing** Pocket Cosmos production publisher API, reusing source-reviewed answers without re-solving them. Separate answer agents are reserved for targeted gaps or answer conflicts; the delivery adapter reuses source answers for every non-overridden item. See \`skills/physics-bank-agent-loop/references/post-acceptance-delivery.md\` and \`skills/physics-bank-agent-loop/scripts/delivery.py\`.
 
 Post-publish checks use the publisher receipt, aggregate set count, and one representative smoke check per requested surface; exhaustive live item/UID audits are targeted diagnostics. This first-stage change is **not** a direct PDF/DOCX/image upload web endpoint or a completed online high-priority review queue. Those website-facing endpoints, plus v2/TIMBAD cloud editing, remain follow-on integration work. Publish defaults to preflight; only \`--apply\` makes production writes.
 
